@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VAULT — Video Library</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080808;
+  --surface: #111113;
+  --card: #161618;
+  --border: #242428;
+  --accent: #e50914;
+  --gold: #f5c518;
+  --text: #f0f0f0;
+  --muted: #555;
+  --sub: #888;
+  --drop: rgba(229,9,20,.25);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg); color: var(--text);
+  font-family: 'Space Mono', monospace;
+  min-height: 100vh; overflow-x: hidden;
+}
+
+/* ══ HEADER ══ */
+header {
+  position: sticky; top: 0; z-index: 200;
+  background: linear-gradient(to bottom, #080808 85%, transparent);
+  padding: 0 40px; display: flex; align-items: center; height: 60px; gap: 40px;
+}
+.logo { font-family:'Playfair Display',serif; font-size:26px; font-weight:900; letter-spacing:8px; color:var(--accent); flex-shrink:0; opacity:0; transition:opacity .25s; text-transform:uppercase; }
+.tabs { display:flex; opacity:0; transition:opacity .25s; }
+header:hover .logo,
+header:hover .tabs { opacity:1; }
+.tab {
+  padding:8px 24px; font-size:11px; letter-spacing:3px; text-transform:uppercase;
+  cursor:pointer; color:var(--muted); border:1px solid transparent; transition:all .2s; background:transparent;
+}
+.tab:hover { color:var(--text); }
+.tab.active { color:var(--text); border-color:var(--border); background:var(--surface); }
+
+/* ══ PAGES ══ */
+.page { display:none; }
+.page.active { display:block; }
+
+/* ══ MANAGE ══ */
+.manage-wrap { max-width:860px; margin:40px auto; padding:0 40px 60px; }
+
+.section-title {
+  font-family:'Playfair Display',serif; font-size:18px; font-weight:700; letter-spacing:2px;
+  color:var(--sub); margin-bottom:20px; display:flex; align-items:center; gap:12px; text-transform:uppercase;
+}
+.section-title::after { content:''; flex:1; height:1px; background:var(--border); }
+
+.box { background:var(--surface); border:1px solid var(--border); padding:20px; margin-bottom:28px; }
+.form-row { display:flex; gap:8px; margin-bottom:10px; }
+.form-row:last-child { margin-bottom:0; }
+.field { display:flex; flex-direction:column; gap:4px; flex:1; }
+.field-label { font-size:9px; letter-spacing:3px; text-transform:uppercase; color:var(--muted); }
+
+input[type=text], input[type=url], select {
+  background:var(--bg); border:1px solid var(--border); color:var(--text);
+  font-family:'Space Mono',monospace; font-size:13px; padding:10px 14px;
+  outline:none; transition:border-color .2s; width:100%;
+}
+input::placeholder { color:var(--muted); }
+input:focus, select:focus { border-color:var(--accent); }
+select { cursor:pointer; }
+select option { background:#111; }
+
+.btn {
+  font-family:'Playfair Display',serif; font-size:16px; letter-spacing:2px;
+  padding:10px 24px; cursor:pointer; border:none; transition:all .15s;
+}
+.btn-primary { background:var(--accent); color:#fff; }
+.btn-primary:hover { background:#c4070f; }
+.btn-sm {
+  background:transparent; border:1px solid var(--border); color:var(--muted);
+  font-family:'Space Mono',monospace; font-size:10px; padding:5px 12px;
+  cursor:pointer; transition:all .15s; white-space:nowrap;
+}
+.btn-sm:hover { border-color:var(--accent); color:var(--accent); }
+.btn-sm.edit:hover { border-color:var(--gold); color:var(--gold); }
+
+.err { font-size:11px; color:var(--accent); margin-top:8px; display:none; }
+
+/* Group tabs / filter */
+.group-tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:20px; }
+.gtab {
+  padding:5px 14px; font-size:10px; letter-spacing:2px; text-transform:uppercase;
+  cursor:pointer; border:1px solid var(--border); color:var(--muted); background:transparent; transition:all .15s;
+}
+.gtab:hover { border-color:#444; color:var(--text); }
+.gtab.active { border-color:var(--accent); color:var(--accent); background:rgba(229,9,20,.08); }
+
+/* Group list */
+.group-list { display:flex; flex-direction:column; gap:6px; }
+.group-item {
+  background:var(--surface); border:1px solid var(--border);
+  padding:10px 14px; display:flex; align-items:center; gap:12px;
+}
+.group-name-text { flex:1; font-size:13px; }
+.group-count { font-size:10px; color:var(--muted); letter-spacing:1px; }
+
+/* ════════════════════════════════
+   DRAG-AND-DROP VIDEO LIST
+════════════════════════════════ */
+.video-list {
+  display:flex; flex-direction:column; gap:0;
+  /* drop zone columns */
+  position:relative;
+}
+
+/* group sections within the list */
+.drop-group {
+  margin-bottom:12px;
+  border:2px solid transparent;
+  transition:border-color .15s, background .15s;
+  border-radius:2px;
+}
+.drop-group.drag-over {
+  border-color:var(--accent);
+  background:rgba(229,9,20,.05);
+}
+.drop-group-label {
+  font-size:9px; letter-spacing:3px; text-transform:uppercase;
+  color:var(--muted); padding:8px 4px 6px; display:flex; align-items:center; gap:8px;
+}
+.drop-group-label::after { content:''; flex:1; height:1px; background:var(--border); }
+.drop-group-items { display:flex; flex-direction:column; gap:4px; min-height:52px; }
+
+.video-item {
+  background:var(--surface); border:1px solid var(--border);
+  padding:10px 14px; display:flex; align-items:center; gap:12px;
+  transition:border-color .15s, opacity .15s, transform .15s;
+  cursor:default; position:relative;
+}
+.video-item:hover { border-color:#333; }
+.video-item.dragging { opacity:.35; }
+
+/* drag handle */
+.drag-handle {
+  display:flex; flex-direction:column; gap:3px; padding:4px; cursor:grab; flex-shrink:0;
+  opacity:.3; transition:opacity .15s;
+}
+.drag-handle:active { cursor:grabbing; }
+.video-item:hover .drag-handle { opacity:.7; }
+.drag-handle span { display:block; width:18px; height:1.5px; background:var(--sub); }
+
+.item-thumb { width:80px; height:45px; object-fit:cover; background:var(--border); flex-shrink:0; }
+.item-info { flex:1; overflow:hidden; }
+.item-name { font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.item-group-tag { font-size:9px; color:var(--muted); letter-spacing:2px; text-transform:uppercase; margin-top:3px; }
+.item-url-text { font-size:10px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px; }
+.item-actions { display:flex; gap:5px; flex-shrink:0; }
+
+/* Ghost element that follows cursor */
+#drag-ghost {
+  position:fixed; pointer-events:none; z-index:9999;
+  background:var(--surface); border:1px solid var(--accent);
+  padding:8px 12px; display:flex; align-items:center; gap:10px;
+  opacity:.9; box-shadow:0 8px 32px rgba(0,0,0,.8);
+  transform:rotate(1.5deg); transition:none;
+  display:none;
+}
+#drag-ghost img { width:60px; height:34px; object-fit:cover; }
+#drag-ghost .ghost-name { font-size:12px; max-width:180px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+.drop-indicator {
+  height:2px; background:var(--accent); margin:0 4px;
+  box-shadow:0 0 8px var(--accent); display:none;
+}
+.drop-indicator.visible { display:block; }
+
+.empty-state {
+  text-align:center; padding:32px; color:var(--muted);
+  font-size:11px; letter-spacing:2px; text-transform:uppercase;
+  border:1px dashed var(--border);
+}
+
+/* ════════════════════════════════
+   EDIT MODAL
+════════════════════════════════ */
+.modal-bg {
+  position:fixed; inset:0; background:rgba(0,0,0,.75);
+  z-index:500; display:flex; align-items:center; justify-content:center;
+  opacity:0; pointer-events:none; transition:opacity .2s;
+}
+.modal-bg.open { opacity:1; pointer-events:all; }
+.modal {
+  background:var(--surface); border:1px solid var(--border);
+  width:min(560px,90vw); padding:28px;
+  transform:translateY(16px); transition:transform .2s;
+}
+.modal-bg.open .modal { transform:translateY(0); }
+.modal-title {
+  font-family:'Playfair Display',serif; font-size:18px; font-weight:700; letter-spacing:2px;
+  color:var(--sub); margin-bottom:20px; text-transform:uppercase;
+}
+.modal-thumb {
+  width:100%; aspect-ratio:16/9; object-fit:cover;
+  background:var(--card); display:block; margin-bottom:16px;
+}
+.modal-row { display:flex; gap:8px; margin-bottom:12px; }
+.modal-row:last-child { margin-bottom:0; }
+.modal-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:20px; }
+.btn-cancel {
+  background:transparent; border:1px solid var(--border); color:var(--muted);
+  font-family:'Space Mono',monospace; font-size:12px; padding:9px 20px; cursor:pointer; transition:all .15s;
+}
+.btn-cancel:hover { border-color:#444; color:var(--text); }
+.btn-save { background:var(--gold); color:#000; }
+.btn-save:hover { background:#e6b800; }
+
+/* ══ PLAYER PAGE ══ */
+.player-page { display:flex; flex-direction:column; min-height:calc(100vh - 60px); }
+.rows-section { flex:1; padding:28px 0 16px; }
+.group-row { margin-bottom:32px; }
+.row-header { padding:0 40px; margin-bottom:12px; display:flex; align-items:baseline; gap:12px; }
+.row-title { font-family:'Playfair Display',serif; font-size:16px; font-weight:700; letter-spacing:2px; color:var(--sub); text-transform:uppercase; }
+.row-count { font-size:10px; color:var(--muted); margin-left:auto; }
+
+.scroll-outer { overflow:hidden; position:relative; width:100%; }
+.scroll-outer::before,.scroll-outer::after {
+  content:''; position:absolute; top:0; bottom:0; width:60px; z-index:2; pointer-events:none;
+}
+.scroll-outer::before { left:0; background:linear-gradient(to right,var(--bg),transparent); }
+.scroll-outer::after  { right:0; background:linear-gradient(to left,var(--bg),transparent); }
+
+.scroll-track { display:flex; gap:12px; padding:8px 40px; width:max-content; will-change:transform; }
+
+.v-card { width:210px; flex-shrink:0; cursor:pointer; transition:transform .22s; }
+.v-card:hover { transform:scale(1.07); }
+.v-card:hover .c-overlay { opacity:1; }
+.c-thumb-wrap { width:210px; height:118px; overflow:hidden; background:var(--card); position:relative; }
+.c-thumb { width:100%; height:100%; object-fit:cover; display:block; transition:transform .3s; }
+.v-card:hover .c-thumb { transform:scale(1.06); }
+.c-overlay {
+  position:absolute; inset:0; background:rgba(229,9,20,.18);
+  display:flex; align-items:center; justify-content:center; opacity:0; transition:opacity .2s;
+}
+.play-btn { width:42px; height:42px; background:rgba(255,255,255,.92); border-radius:50%; display:flex; align-items:center; justify-content:center; }
+.play-btn svg { margin-left:3px; }
+.c-info { padding:6px 2px 2px; }
+.c-name { font-size:11px; color:var(--sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* Now playing */
+.now-playing { padding:0; margin:0 7%; }
+.np-bar { display:flex; align-items:center; gap:16px; margin-bottom:10px; }
+.np-label { font-family:'Playfair Display',serif; font-size:12px; font-weight:700; letter-spacing:3px; color:var(--accent); text-transform:uppercase; }
+.np-title { font-size:12px; color:var(--sub); }
+.embed-wrap { width:100%; aspect-ratio:16/9; background:#000; position:relative; }
+.embed-wrap iframe { position:absolute; inset:0; width:100%; height:100%; border:none; }
+.embed-ph { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; color:var(--muted); }
+.embed-ph svg { opacity:.18; }
+.embed-ph p { font-size:10px; letter-spacing:3px; text-transform:uppercase; }
+
+/* Controls — auto-hide taskbar style */
+.controls-bar-wrap {
+  position:fixed; bottom:0; left:0; right:0; z-index:50;
+  transform:translateY(calc(100% - 4px)); /* show only 4px peek at bottom */
+  transition:transform .3s cubic-bezier(.4,0,.2,1);
+}
+.controls-bar-wrap:hover { transform:translateY(0); }
+.controls-bar-peek {
+  height:4px; background:var(--accent); opacity:.5;
+  cursor:pointer;
+}
+.controls-bar {
+  background:var(--surface); border-top:1px solid var(--border);
+  padding:14px 40px; display:flex; align-items:center; gap:28px; flex-wrap:wrap;
+}
+.ctrl-group { display:flex; flex-direction:column; gap:5px; }
+.ctrl-group.wide { flex:1; min-width:150px; }
+.ctrl-label { font-size:8px; letter-spacing:3px; text-transform:uppercase; color:var(--muted); }
+.ctrl-row { display:flex; align-items:center; gap:10px; }
+.ctrl-val { font-size:13px; color:var(--gold); min-width:30px; }
+.ctrl-div { width:1px; height:32px; background:var(--border); flex-shrink:0; }
+
+input[type=range] {
+  -webkit-appearance:none; appearance:none; height:3px;
+  background:var(--border); outline:none; cursor:pointer; width:100%;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance:none; width:13px; height:13px;
+  background:var(--gold); border-radius:50%; cursor:pointer; transition:transform .15s;
+}
+input[type=range]::-webkit-slider-thumb:hover { transform:scale(1.35); }
+
+.sp-presets { display:flex; gap:4px; }
+.sp-btn {
+  background:transparent; border:1px solid var(--border); color:var(--muted);
+  font-family:'Space Mono',monospace; font-size:10px; padding:3px 8px;
+  cursor:pointer; transition:all .15s;
+}
+.sp-btn:hover { border-color:var(--gold); color:var(--gold); }
+.sp-btn.active { background:var(--gold); color:#000; border-color:var(--gold); }
+
+.loop-toggle { display:flex; align-items:center; gap:8px; cursor:pointer; }
+.toggle-track { width:36px; height:18px; background:var(--border); border-radius:9px; position:relative; transition:background .2s; }
+.toggle-track.on { background:var(--accent); }
+.toggle-knob { position:absolute; top:3px; left:3px; width:12px; height:12px; background:#fff; border-radius:50%; transition:transform .2s; }
+.toggle-track.on .toggle-knob { transform:translateX(18px); }
+.toggle-lbl { font-size:10px; letter-spacing:2px; color:var(--sub); }
+
+/* Toast */
+.toast {
+  position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(16px);
+  background:var(--surface); border:1px solid var(--accent); color:var(--text);
+  font-size:12px; letter-spacing:1px; padding:10px 24px; opacity:0; transition:all .3s;
+  pointer-events:none; z-index:300; white-space:nowrap;
+}
+.toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+.no-groups { padding:40px; color:var(--muted); font-size:11px; letter-spacing:2px; text-transform:uppercase; text-align:center; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">VAULT</div>
+  <div class="tabs" id="navTabs">
+    <div class="tab active" id="tab-manage" onclick="switchTab('manage')">MANAGE</div>
+    <div class="tab" id="tab-player" onclick="switchTab('player')">PLAY</div>
+  </div>
+</header>
+
+<!-- drag ghost -->
+<div id="drag-ghost">
+  <img id="ghost-thumb" src="" alt="">
+  <span class="ghost-name" id="ghost-name"></span>
+</div>
+
+<!-- ══════════ EDIT MODAL ══════════ -->
+<div class="modal-bg" id="editModal">
+  <div class="modal">
+    <div class="modal-title">EDIT VIDEO</div>
+    <img class="modal-thumb" id="editThumb" src="" alt="">
+    <div class="modal-row">
+      <div class="field">
+        <div class="field-label">Title</div>
+        <input type="text" id="editName" placeholder="Video title">
+      </div>
+    </div>
+    <div class="modal-row">
+      <div class="field">
+        <div class="field-label">YouTube URL</div>
+        <input type="url" id="editUrl" placeholder="https://www.youtube.com/watch?v=...">
+      </div>
+    </div>
+    <div class="modal-row">
+      <div class="field">
+        <div class="field-label">Group</div>
+        <select id="editGroup">
+          <option value="">No group</option>
+        </select>
+      </div>
+    </div>
+    <div class="err" id="editErr"></div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-save" onclick="saveEdit()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ MANAGE ══════════ -->
+<div class="page active" id="page-manage">
+<div class="manage-wrap">
+
+  <div class="section-title">Create Group</div>
+  <div class="box">
+    <div class="form-row">
+      <div class="field">
+        <div class="field-label">Group Name</div>
+        <input type="text" id="inputGroupName" placeholder="e.g. Jazz, Tutorial, Favorites…">
+      </div>
+      <div style="display:flex;align-items:flex-end">
+        <button class="btn btn-primary" onclick="addGroup()">CREATE</button>
+      </div>
+    </div>
+    <div class="err" id="groupErr"></div>
+  </div>
+
+  <div class="section-title">Groups</div>
+  <div class="group-list" id="groupList">
+    <div class="empty-state">No groups yet</div>
+  </div>
+
+  <div style="height:36px"></div>
+
+  <div class="section-title">Add Video</div>
+  <div class="box">
+    <div class="form-row">
+      <div class="field" style="flex:0 0 180px">
+        <div class="field-label">Title</div>
+        <input type="text" id="inputName" placeholder="Video title">
+      </div>
+      <div class="field">
+        <div class="field-label">YouTube URL</div>
+        <input type="url" id="inputUrl" placeholder="https://www.youtube.com/watch?v=...">
+      </div>
+      <div class="field" style="flex:0 0 160px">
+        <div class="field-label">Group</div>
+        <select id="inputGroup"><option value="">No group</option></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <button class="btn btn-primary" onclick="addVideo()">+ ADD</button>
+    </div>
+    <div class="err" id="videoErr"></div>
+  </div>
+
+  <div class="section-title">Library</div>
+  <div class="group-tabs" id="filterTabs">
+    <div class="gtab active" onclick="setFilter(null)">All</div>
+  </div>
+  <div id="videoList"></div>
+
+</div>
+</div>
+
+<!-- ══════════ PLAYER ══════════ -->
+<div class="page" id="page-player">
+<div class="player-page">
+  <div class="rows-section" id="rowsSection">
+    <div class="no-groups" id="noGroupsMsg" style="display:none">Add videos to get started</div>
+  </div>
+  <div class="now-playing">
+    <div class="np-bar">
+      <div class="np-label">▶ NOW PLAYING</div>
+      <div class="np-title" id="npTitle">—</div>
+    </div>
+    <div class="embed-wrap" id="embedWrap">
+      <div class="embed-ph" id="embedPh">
+        <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        <p>Click a thumbnail to play</p>
+      </div>
+    </div>
+  </div>
+  <div class="controls-bar-wrap">
+    <div class="controls-bar-peek"></div>
+    <div class="controls-bar">
+    <div class="ctrl-group wide">
+      <div class="ctrl-label">VOLUME</div>
+      <div class="ctrl-row">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="color:var(--muted);flex-shrink:0"><path d="M11 5L6 9H2v6h4l5 4V5z"/></svg>
+        <input type="range" id="volSlider" min="0" max="100" value="80" oninput="setVolume(this.value)">
+        <span class="ctrl-val" id="volVal">80</span>
+      </div>
+    </div>
+    <div class="ctrl-div"></div>
+    <div class="ctrl-group wide">
+      <div class="ctrl-label">SPEED</div>
+      <div class="ctrl-row">
+        <input type="range" id="speedSlider" min="0.25" max="4" step="0.25" value="1" oninput="setSpeed(this.value)">
+        <span class="ctrl-val" id="speedVal">1×</span>
+      </div>
+    </div>
+    <div class="ctrl-div"></div>
+    <div class="ctrl-group">
+      <div class="ctrl-label">PRESET</div>
+      <div class="sp-presets">
+        <button class="sp-btn" onclick="applySpeed(0.5)">0.5</button>
+        <button class="sp-btn active" onclick="applySpeed(1)">1×</button>
+        <button class="sp-btn" onclick="applySpeed(2)">2×</button>
+        <button class="sp-btn" onclick="applySpeed(3)">3×</button>
+        <button class="sp-btn" onclick="applySpeed(4)">4×</button>
+      </div>
+    </div>
+    <div class="ctrl-div"></div>
+    <div class="ctrl-group">
+      <div class="ctrl-label">REPEAT</div>
+      <div class="loop-toggle" onclick="toggleLoop()">
+        <div class="toggle-track" id="loopTrack"><div class="toggle-knob"></div></div>
+        <span class="toggle-lbl" id="loopLbl">OFF</span>
+      </div>
+    </div>
+    </div>
+  </div><!-- /controls-bar-wrap -->
+</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════
+let db=null, videos=[], groups=[];
+let player=null, playerReady=false, loopOn=false;
+let currentVol=80, currentSpeed=1, filterGroup=null;
+
+// Scroll rAF
+const rowStates=new Map();
+let rafId=null;
+const CARD_W=210+12, SPEED_PX=0.55;
+
+// Drag state
+let dragId=null, dragSrcGroupId=undefined; // undefined = ungrouped
+
+// Edit modal
+let editId=null;
+
+// ═══════════════════════════════════════════════
+//  IndexedDB (v2)
+// ═══════════════════════════════════════════════
+function openDB(){
+  return new Promise((res,rej)=>{
+    const req=indexedDB.open('VaultDB',2);
+    req.onupgradeneeded=e=>{
+      const d=e.target.result;
+      if(!d.objectStoreNames.contains('videos')) d.createObjectStore('videos',{keyPath:'id',autoIncrement:true});
+      if(!d.objectStoreNames.contains('groups')) d.createObjectStore('groups',{keyPath:'id',autoIncrement:true});
+    };
+    req.onsuccess=e=>res(e.target.result);
+    req.onerror=e=>rej(e);
+  });
+}
+const dbGetAll=s=>new Promise((res,rej)=>{const tx=db.transaction(s,'readonly');const r=tx.objectStore(s).getAll();r.onsuccess=e=>res(e.target.result);r.onerror=e=>rej(e);});
+const dbAdd=(s,rec)=>new Promise((res,rej)=>{const tx=db.transaction(s,'readwrite');const r=tx.objectStore(s).add(rec);r.onsuccess=e=>res(e.target.result);r.onerror=e=>rej(e);});
+const dbPut=(s,rec)=>new Promise((res,rej)=>{const tx=db.transaction(s,'readwrite');const r=tx.objectStore(s).put(rec);r.onsuccess=e=>res(e.target.result);r.onerror=e=>rej(e);});
+const dbDelete=(s,id)=>new Promise((res,rej)=>{const tx=db.transaction(s,'readwrite');const r=tx.objectStore(s).delete(id);r.onsuccess=()=>res();r.onerror=e=>rej(e);});
+
+// ═══════════════════════════════════════════════
+//  LOAD ALL
+// ═══════════════════════════════════════════════
+async function loadAll(){
+  [groups,videos]=await Promise.all([dbGetAll('groups'),dbGetAll('videos')]);
+  videos.sort((a,b)=>a.no-b.no);
+  renderGroupList();
+  renderGroupSelect('inputGroup');
+  renderGroupSelect('editGroup');
+  renderFilterTabs();
+  renderVideoList();
+  renderPlayerRows();
+}
+
+// ═══════════════════════════════════════════════
+//  GROUPS
+// ═══════════════════════════════════════════════
+async function addGroup(){
+  const name=document.getElementById('inputGroupName').value.trim();
+  const err=document.getElementById('groupErr');
+  if(!name){showErr(err,'Enter a group name');return;}
+  if(groups.find(g=>g.name===name)){showErr(err,'A group with that name already exists');return;}
+  err.style.display='none';
+  await dbAdd('groups',{name});
+  document.getElementById('inputGroupName').value='';
+  await loadAll();
+  showToast(`Group "${name}" created`);
+}
+
+async function deleteGroup(id){
+  const affected=videos.filter(v=>v.groupId===id);
+  for(const v of affected) await dbPut('videos',{...v,groupId:null});
+  await dbDelete('groups',id);
+  await loadAll();
+  showToast('Group deleted');
+}
+
+function renderGroupList(){
+  const el=document.getElementById('groupList');
+  if(!groups.length){el.innerHTML='<div class="empty-state">No groups yet</div>';return;}
+  el.innerHTML=groups.map(g=>{
+    const cnt=videos.filter(v=>v.groupId===g.id).length;
+    return `<div class="group-item">
+      <div class="group-name-text">${escHtml(g.name)}</div>
+      <div class="group-count">${cnt} video${cnt!==1?'s':''}</div>
+      <button class="btn-sm" onclick="deleteGroup(${g.id})">Delete</button>
+    </div>`;
+  }).join('');
+}
+
+function renderGroupSelect(elId){
+  const sel=document.getElementById(elId);
+  const cur=sel.value;
+  sel.innerHTML='<option value="">No group</option>'+
+    groups.map(g=>`<option value="${g.id}"${String(g.id)===cur?' selected':''}>${escHtml(g.name)}</option>`).join('');
+}
+
+// ═══════════════════════════════════════════════
+//  VIDEOS — ADD / DELETE
+// ═══════════════════════════════════════════════
+async function addVideo(){
+  const name=document.getElementById('inputName').value.trim();
+  const url=document.getElementById('inputUrl').value.trim();
+  const gid=document.getElementById('inputGroup').value;
+  const err=document.getElementById('videoErr');
+  if(!name){showErr(err,'Enter a title');return;}
+  const videoId=extractVideoId(url);
+  if(!videoId){showErr(err,'Enter a valid YouTube URL');return;}
+  err.style.display='none';
+  const no=videos.length>0?Math.max(...videos.map(v=>v.no))+1:1;
+  await dbAdd('videos',{no,name,url,videoId,groupId:gid?parseInt(gid):null});
+  document.getElementById('inputName').value='';
+  document.getElementById('inputUrl').value='';
+  await loadAll();
+  showToast(`"${name}" added`);
+}
+
+async function deleteVideo(id){
+  await dbDelete('videos',id);
+  await loadAll();
+  showToast('Removed');
+}
+
+// ═══════════════════════════════════════════════
+//  EDIT MODAL
+// ═══════════════════════════════════════════════
+function openEdit(id){
+  const v=videos.find(x=>x.id===id);
+  if(!v)return;
+  editId=id;
+  document.getElementById('editName').value=v.name;
+  document.getElementById('editUrl').value=v.url;
+  document.getElementById('editThumb').src=thumbUrl(v.videoId);
+  renderGroupSelect('editGroup');
+  document.getElementById('editGroup').value=v.groupId?String(v.groupId):'';
+  document.getElementById('editErr').style.display='none';
+  document.getElementById('editModal').classList.add('open');
+}
+
+function closeModal(){
+  document.getElementById('editModal').classList.remove('open');
+  editId=null;
+}
+
+async function saveEdit(){
+  const name=document.getElementById('editName').value.trim();
+  const url=document.getElementById('editUrl').value.trim();
+  const gid=document.getElementById('editGroup').value;
+  const err=document.getElementById('editErr');
+  if(!name){showErr(err,'Enter a title');return;}
+  const videoId=extractVideoId(url);
+  if(!videoId){showErr(err,'Enter a valid YouTube URL');return;}
+  err.style.display='none';
+  const v=videos.find(x=>x.id===editId);
+  if(!v)return;
+  await dbPut('videos',{...v,name,url,videoId,groupId:gid?parseInt(gid):null});
+  closeModal();
+  await loadAll();
+  showToast('Updated');
+}
+
+// Close modal on backdrop click
+document.getElementById('editModal').addEventListener('click',e=>{
+  if(e.target===e.currentTarget)closeModal();
+});
+
+// ═══════════════════════════════════════════════
+//  FILTER
+// ═══════════════════════════════════════════════
+function setFilter(gid){
+  filterGroup=gid;
+  document.querySelectorAll('.gtab').forEach(t=>{
+    const tgid=t.dataset.gid===undefined?null:parseInt(t.dataset.gid);
+    t.classList.toggle('active',tgid===gid);
+  });
+  renderVideoList();
+}
+
+function renderFilterTabs(){
+  const wrap=document.getElementById('filterTabs');
+  wrap.innerHTML=`<div class="gtab${filterGroup===null?' active':''}" onclick="setFilter(null)">All</div>`+
+    groups.map(g=>`<div class="gtab${filterGroup===g.id?' active':''}" data-gid="${g.id}" onclick="setFilter(${g.id})">${escHtml(g.name)}</div>`).join('');
+}
+
+// ═══════════════════════════════════════════════
+//  RENDER VIDEO LIST (grouped sections + drag)
+// ═══════════════════════════════════════════════
+function renderVideoList(){
+  const container=document.getElementById('videoList');
+  const list=filterGroup===null?videos:videos.filter(v=>v.groupId===filterGroup);
+
+  if(!list.length){
+    container.innerHTML='<div class="empty-state">No videos found</div>';
+    return;
+  }
+
+  container.innerHTML='';
+
+  // Build sections
+  const sections=[];
+  if(filterGroup===null){
+    // All groups + ungrouped
+    groups.forEach(g=>{
+      const vids=list.filter(v=>v.groupId===g.id);
+      sections.push({label:g.name,gid:g.id,vids});
+    });
+    const ungrouped=list.filter(v=>!v.groupId);
+    sections.push({label:'Ungrouped',gid:null,vids:ungrouped});
+  } else {
+    const g=groups.find(x=>x.id===filterGroup);
+    sections.push({label:g?g.name:'Ungrouped',gid:filterGroup,vids:list});
+  }
+
+  sections.forEach(sec=>{
+    const secEl=document.createElement('div');
+    secEl.className='drop-group';
+    secEl.dataset.gid=sec.gid===null?'null':String(sec.gid);
+
+    secEl.innerHTML=`
+      <div class="drop-group-label">${escHtml(sec.label)}</div>
+      <div class="drop-group-items" data-gid="${sec.gid===null?'null':sec.gid}">
+        ${sec.vids.map(v=>videoItemHtml(v)).join('')}
+        ${sec.vids.length===0?'<div class="empty-state" style="padding:16px;font-size:9px">Drop here</div>':''}
+      </div>`;
+    container.appendChild(secEl);
+  });
+
+  // Attach drag events
+  attachDragEvents();
+}
+
+function videoItemHtml(v){
+  const gname=v.groupId?(groups.find(g=>g.id===v.groupId)?.name||''):'Ungrouped';
+  return `<div class="video-item" data-id="${v.id}" draggable="true">
+    <div class="drag-handle" title="Drag to reorder">
+      <span></span><span></span><span></span>
+    </div>
+    <img class="item-thumb" src="${thumbUrl(v.videoId)}" onerror="this.style.background='#1a1a1a'">
+    <div class="item-info">
+      <div class="item-name">${escHtml(v.name)}</div>
+      <div class="item-group-tag">${escHtml(gname)}</div>
+      <div class="item-url-text">${escHtml(v.url)}</div>
+    </div>
+    <div class="item-actions">
+      <button class="btn-sm edit" onclick="openEdit(${v.id})">Edit</button>
+      <button class="btn-sm" onclick="deleteVideo(${v.id})">Remove</button>
+    </div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════
+//  DRAG AND DROP
+// ═══════════════════════════════════════════════
+const ghost=document.getElementById('drag-ghost');
+let ghostOffX=0,ghostOffY=0;
+
+function attachDragEvents(){
+  document.querySelectorAll('.video-item[draggable]').forEach(el=>{
+    el.addEventListener('dragstart',onDragStart);
+    el.addEventListener('dragend',onDragEnd);
+  });
+  document.querySelectorAll('.drop-group-items').forEach(zone=>{
+    zone.addEventListener('dragover',onDragOver);
+    zone.addEventListener('dragleave',onDragLeave);
+    zone.addEventListener('drop',onDrop);
+  });
+  document.querySelectorAll('.drop-group').forEach(sec=>{
+    sec.addEventListener('dragover',e=>e.preventDefault());
+  });
+}
+
+function onDragStart(e){
+  dragId=parseInt(this.dataset.id);
+  const v=videos.find(x=>x.id===dragId);
+  dragSrcGroupId=v?v.groupId:undefined;
+
+  // Custom ghost
+  document.getElementById('ghost-thumb').src=thumbUrl(v.videoId);
+  document.getElementById('ghost-name').textContent=v.name;
+  ghost.style.display='flex';
+
+  const rect=this.getBoundingClientRect();
+  ghostOffX=e.clientX-rect.left;
+  ghostOffY=e.clientY-rect.top;
+  ghost.style.left=(e.clientX-ghostOffX)+'px';
+  ghost.style.top=(e.clientY-ghostOffY)+'px';
+
+  e.dataTransfer.effectAllowed='move';
+  e.dataTransfer.setDragImage(new Image(),0,0); // hide default ghost
+
+  this.classList.add('dragging');
+}
+
+document.addEventListener('dragover',e=>{
+  ghost.style.left=(e.clientX-ghostOffX+8)+'px';
+  ghost.style.top=(e.clientY-ghostOffY+8)+'px';
+});
+
+function onDragEnd(){
+  ghost.style.display='none';
+  document.querySelectorAll('.video-item').forEach(el=>el.classList.remove('dragging'));
+  document.querySelectorAll('.drop-group').forEach(el=>el.classList.remove('drag-over'));
+}
+
+function onDragOver(e){
+  e.preventDefault();
+  e.dataTransfer.dropEffect='move';
+  const zone=this.closest('.drop-group');
+  document.querySelectorAll('.drop-group').forEach(el=>el.classList.remove('drag-over'));
+  zone.classList.add('drag-over');
+}
+
+function onDragLeave(e){
+  const zone=this.closest('.drop-group');
+  // Only remove if leaving the whole zone
+  if(!zone.contains(e.relatedTarget)) zone.classList.remove('drag-over');
+}
+
+async function onDrop(e){
+  e.preventDefault();
+  const zone=this.closest('.drop-group');
+  zone.classList.remove('drag-over');
+
+  const newGidRaw=this.dataset.gid;
+  const newGid=newGidRaw==='null'?null:parseInt(newGidRaw);
+
+  if(dragId===null)return;
+  const v=videos.find(x=>x.id===dragId);
+  if(!v)return;
+
+  // Find drop position within zone items
+  const items=[...this.querySelectorAll('.video-item[data-id]')];
+  let insertBeforeId=null;
+  let found=false;
+  for(const item of items){
+    const rect=item.getBoundingClientRect();
+    const midY=rect.top+rect.height/2;
+    if(e.clientY<midY && parseInt(item.dataset.id)!==dragId){
+      insertBeforeId=parseInt(item.dataset.id);
+      found=true;
+      break;
+    }
+  }
+
+  // Update groupId
+  await dbPut('videos',{...v,groupId:newGid});
+  await loadAll(); // reload fresh
+
+  // Re-order: move dragId before insertBeforeId in the videos array
+  if(found && insertBeforeId && insertBeforeId!==dragId){
+    // Re-fetch updated videos
+    const freshVids=videos.slice().sort((a,b)=>a.no-b.no);
+    const dragV=freshVids.find(x=>x.id===dragId);
+    const targetV=freshVids.find(x=>x.id===insertBeforeId);
+    if(dragV&&targetV){
+      // Reassign `no` values to reflect new order
+      const reordered=freshVids.filter(x=>x.id!==dragId);
+      const ti=reordered.findIndex(x=>x.id===insertBeforeId);
+      reordered.splice(ti,0,dragV);
+      // Save updated no values
+      for(let i=0;i<reordered.length;i++){
+        if(reordered[i].no!==i+1){
+          await dbPut('videos',{...reordered[i],no:i+1});
+        }
+      }
+      await loadAll();
+    }
+  }
+
+  dragId=null;
+  const gname=newGid?(groups.find(g=>g.id===newGid)?.name||'Ungrouped'):'Ungrouped';
+  showToast(`Moved to "${gname}"`);
+}
+
+// ═══════════════════════════════════════════════
+//  PLAYER ROWS
+// ═══════════════════════════════════════════════
+function renderPlayerRows(){
+  stopAllScrolls();
+  const section=document.getElementById('rowsSection');
+  const noMsg=document.getElementById('noGroupsMsg');
+  section.querySelectorAll('.group-row').forEach(r=>r.remove());
+
+  const rows=[];
+  groups.forEach(g=>{
+    const vids=videos.filter(v=>v.groupId===g.id);
+    if(vids.length) rows.push({label:g.name,vids});
+  });
+  const ungrouped=videos.filter(v=>!v.groupId);
+  if(ungrouped.length) rows.push({label:'UNGROUPED',vids:ungrouped});
+
+  if(!rows.length){noMsg.style.display='block';return;}
+  noMsg.style.display='none';
+
+  rows.forEach((row,idx)=>{
+    const dir=idx%2===0?-1:1; // even rows scroll left, odd rows scroll right
+
+    const rowEl=document.createElement('div');
+    rowEl.className='group-row';
+
+    // Build enough copies to fill viewport width * 3 — we manage via JS offset.
+    // Actual DOM: [set A | set B] — only 2 copies, wrap offset between -setW and 0.
+    const cardsHtml=row.vids.map(v=>cardHtml(v)).join('');
+
+    rowEl.innerHTML=`
+      <div class="row-header">
+        <div class="row-title">${escHtml(row.label)}</div>
+      </div>
+      <div class="scroll-outer" id="outer-${idx}">
+        <div class="scroll-track" id="track-${idx}">
+          ${cardsHtml}
+        </div>
+      </div>`;
+    section.appendChild(rowEl);
+
+    const outer=document.getElementById(`outer-${idx}`);
+    const track=document.getElementById(`track-${idx}`);
+    const state={track,outer,dir,offset:0,setW:0,paused:false,ready:false};
+    rowStates.set(idx,state);
+
+    outer.addEventListener('mouseenter',()=>{state.paused=true;});
+    outer.addEventListener('mouseleave',()=>{state.paused=false;});
+  });
+
+  // Wait for layout, then clone and measure
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    rowStates.forEach(state=>{
+      const outerW=state.outer.clientWidth;
+      const origW=state.track.scrollWidth; // width of ONE set (original cards)
+
+      // Clone enough sets so the total is at least outerW*2 wide
+      // Minimum: 1 clone (2 sets total).
+      const setsNeeded=Math.max(2, Math.ceil((outerW*2)/origW)+1);
+      const origCards=[...state.track.children];
+      for(let s=1;s<setsNeeded;s++){
+        origCards.forEach(c=>{
+          const clone=c.cloneNode(true);
+          // preserve onclick
+          const oc=c.getAttribute('onclick');
+          if(oc) clone.setAttribute('onclick',oc);
+          state.track.appendChild(clone);
+        });
+      }
+
+      // setW = width of ONE original set
+      state.setW=origW;
+
+      // Starting offsets:
+      // dir=-1 (scroll left):  start at 0, travel to -origW then snap to 0
+      // dir=+1 (scroll right): start at -origW, travel toward 0 then snap back to -origW
+      state.offset = state.dir===1 ? -origW : 0;
+      state.track.style.transform=`translateX(${state.offset}px)`;
+      state.ready=true;
+    });
+    startScrollLoop();
+  }));
+}
+
+function cardHtml(v){
+  return `<div class="v-card" onclick="playVideo(${v.id})">
+    <div class="c-thumb-wrap">
+      <img class="c-thumb" src="${thumbUrl(v.videoId)}" onerror="this.style.background='#1a1a1a'" loading="lazy">
+      <div class="c-overlay"><div class="play-btn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="#e50914"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      </div></div>
+    </div>
+    <div class="c-info">
+      <div class="c-name">${escHtml(v.name)}</div>
+    </div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════
+//  SCROLL ENGINE
+//  Track layout:  [set0][set1][set2?]...
+//  We keep offset in range [-setW*(copies-1), 0]
+//  and simply wrap when crossing a boundary.
+//
+//  dir=-1 (→left):  offset decreases. When offset <= -setW, add +setW (seamless).
+//  dir=+1 (→right): offset increases. When offset >= 0,     sub  setW (seamless).
+// ═══════════════════════════════════════════════
+function startScrollLoop(){
+  if(rafId)cancelAnimationFrame(rafId);
+  function tick(){
+    rowStates.forEach(state=>{
+      if(!state.ready||state.paused||state.setW===0) return;
+      const {setW,dir}=state;
+      if(dir===-1){
+        state.offset-=SPEED_PX;
+        if(state.offset<=-setW) state.offset+=setW;   // wrap: feels seamless because set repeats
+      } else {
+        state.offset+=SPEED_PX;
+        if(state.offset>=0) state.offset-=setW;        // wrap
+      }
+      state.track.style.transform=`translateX(${state.offset}px)`;
+    });
+    rafId=requestAnimationFrame(tick);
+  }
+  rafId=requestAnimationFrame(tick);
+}
+
+function stopAllScrolls(){
+  if(rafId){cancelAnimationFrame(rafId);rafId=null;}
+  rowStates.clear();
+}
+
+// ═══════════════════════════════════════════════
+//  PLAY
+// ═══════════════════════════════════════════════
+function playVideo(id){
+  const v=videos.find(x=>x.id===id);
+  if(!v)return;
+  document.getElementById('npTitle').textContent=`${v.name}`;
+  document.getElementById('embedPh').style.display='none';
+  if(player){try{player.destroy();}catch(e){}player=null;playerReady=false;}
+  const wrap=document.getElementById('embedWrap');
+  const old=document.getElementById('yt-iframe');
+  if(old)old.remove();
+  const div=document.createElement('div');div.id='yt-iframe';wrap.appendChild(div);
+  player=new YT.Player('yt-iframe',{
+    videoId:v.videoId,
+    playerVars:{autoplay:1,rel:0,modestbranding:1,playsinline:1},
+    events:{
+      onReady(e){playerReady=true;e.target.setVolume(currentVol);e.target.setPlaybackRate(currentSpeed);},
+      onStateChange(e){if(e.data===YT.PlayerState.ENDED&&loopOn){player.seekTo(0);player.playVideo();}}
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  CONTROLS
+// ═══════════════════════════════════════════════
+function setVolume(v){currentVol=parseInt(v);document.getElementById('volVal').textContent=v;if(playerReady)player.setVolume(currentVol);}
+function setSpeed(v){
+  currentSpeed=parseFloat(v);
+  document.getElementById('speedVal').textContent=currentSpeed+'×';
+  document.getElementById('speedSlider').value=currentSpeed;
+  document.querySelectorAll('.sp-btn').forEach(b=>b.classList.toggle('active',parseFloat(b.textContent)===currentSpeed));
+  if(playerReady)player.setPlaybackRate(currentSpeed);
+}
+function applySpeed(v){setSpeed(v);}
+function toggleLoop(){
+  loopOn=!loopOn;
+  document.getElementById('loopTrack').className='toggle-track'+(loopOn?' on':'');
+  document.getElementById('loopLbl').textContent=loopOn?'ON':'OFF';
+}
+
+// ═══════════════════════════════════════════════
+//  TABS
+// ═══════════════════════════════════════════════
+function switchTab(tab){
+  ['manage','player'].forEach(t=>{
+    document.getElementById('tab-'+t).className='tab'+(t===tab?' active':'');
+    document.getElementById('page-'+t).className='page'+(t===tab?' active':'');
+  });
+  if(tab==='player'&&rowStates.size>0&&!rafId)startScrollLoop();
+  else if(tab==='manage'&&rafId){cancelAnimationFrame(rafId);rafId=null;}
+}
+
+// ═══════════════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════════════
+function extractVideoId(url){
+  url=url.trim();
+  for(const p of[/[?&]v=([a-zA-Z0-9_-]{11})/,/youtu\.be\/([a-zA-Z0-9_-]{11})/,/embed\/([a-zA-Z0-9_-]{11})/,/shorts\/([a-zA-Z0-9_-]{11})/]){
+    const m=url.match(p);if(m)return m[1];
+  }
+  return /^[a-zA-Z0-9_-]{11}$/.test(url)?url:null;
+}
+function thumbUrl(vid){return `https://img.youtube.com/vi/${vid}/mqdefault.jpg`;}
+function escHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function showErr(el,msg){el.textContent=msg;el.style.display='block';}
+
+let toastTmr;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastTmr);
+  toastTmr=setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+// YouTube API
+window.onYouTubeIframeAPIReady=()=>{};
+(()=>{const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);})();
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')closeModal();
+  if(e.key==='Enter'){
+    if(e.target.id==='inputGroupName')addGroup();
+    if(e.target.id==='inputName'||e.target.id==='inputUrl')addVideo();
+  }
+});
+
+(async()=>{db=await openDB();await loadAll();})();
+</script>
+</body>
+</html>
